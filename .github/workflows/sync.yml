@@ -16,7 +16,19 @@ jobs:
       - name: Sync archive
         run: |
           curl -fsSL https://prints.wtf/archive/sync.mjs -o /tmp/sync.mjs
-          node /tmp/sync.mjs https://prints.wtf/archive/ .
+          # prints.wtf rate-limits (HTTP 429) bursts of tile downloads.
+          # sync.mjs skips files that already match the manifest, so
+          # retrying after a pause resumes where the last attempt stopped.
+          for attempt in $(seq 1 30); do
+            if node /tmp/sync.mjs https://prints.wtf/archive/ . 2>&1 | tee /tmp/sync.log; then
+              exit 0
+            fi
+            grep -q 'HTTP 429' /tmp/sync.log || exit 1
+            echo "Rate limited (HTTP 429) on attempt $attempt; waiting 60s before resuming"
+            sleep 60
+          done
+          echo "Sync still rate limited after 30 attempts" >&2
+          exit 1
       - name: Commit changes
         run: |
           git config user.name "github-actions[bot]"
