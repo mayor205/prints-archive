@@ -20,9 +20,11 @@ jobs:
           # sync.mjs skips files that already match the manifest, so
           # retrying after a pause resumes where the last attempt stopped.
           for attempt in $(seq 1 30); do
-            if node /tmp/sync.mjs https://prints.wtf/archive/ . 2>&1 | tee /tmp/sync.log; then
+            if node /tmp/sync.mjs https://prints.wtf/archive/ . > /tmp/sync.log 2>&1; then
+              cat /tmp/sync.log
               exit 0
             fi
+            cat /tmp/sync.log
             grep -q 'HTTP 429' /tmp/sync.log || exit 1
             echo "Rate limited (HTTP 429) on attempt $attempt; waiting 60s before resuming"
             sleep 60
